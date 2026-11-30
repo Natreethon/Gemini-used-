@@ -28,8 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material.icons.rounded.EditNote
@@ -37,9 +35,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -72,8 +68,6 @@ import com.example.data.formatCompactTokens
 import com.example.data.formatCurrency
 import com.example.data.planDisplayName
 import com.example.data.sourceDisplayName
-import com.example.ui.components.DailyUsageTrendChart
-import com.example.ui.components.MonthlyQuotaMilestoneBar
 import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.PulseAmber
@@ -108,47 +102,86 @@ fun DashboardScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Header Row with live pulse indicator & currency switch
+        // 1. Compact Top Controls: Account Filter + Currency Switch
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(PulseEmerald)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "LIVE TELEMETRY • ${data.accounts.size} บัญชี",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = PulseEmerald
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (data.accounts.size > 1) {
+                        AccountFilterPill(
+                            label = "ทุกบัญชี (${data.accounts.size})",
+                            dotColor = PulseCyan,
+                            selected = data.selectedAccountId == null,
+                            onClick = { onSelectAccount(null) },
+                            modifier = Modifier.testTag("filter_all_accounts")
                         )
                     }
-                    Text(
-                        text = "Gemini Pulse",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
+                    data.accountSummaries.forEach { summary ->
+                        val isSelected = if (data.accounts.size == 1) {
+                            true
+                        } else {
+                            data.selectedAccountId == summary.account.id
+                        }
+                        AccountFilterPill(
+                            label = summary.account.label,
+                            dotColor = accountAccentColor(summary.account.accentColor),
+                            selected = isSelected,
+                            warningBadge = summary.statusLevel != QuotaHealthLevel.HEALTHY,
+                            onClick = { onSelectAccount(summary.account.id) }
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable(onClick = onOpenAddAccount)
+                            .testTag("quick_add_account_pill")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = "เพิ่มบัญชี",
+                                tint = PulseCyan,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "เพิ่ม",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = PulseCyan
+                            )
+                        }
+                    }
                 }
+
+                Spacer(modifier = Modifier.width(8.dp))
 
                 FilledTonalButton(
                     onClick = onToggleCurrency,
-                    modifier = Modifier.testTag("toggle_currency_button"),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.testTag("toggle_currency_button")
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CurrencyExchange,
-                        contentDescription = "สลับสกุลเงิน",
+                        contentDescription = "เปลี่ยนสกุลเงิน",
                         modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = data.profile.currency,
                         style = MaterialTheme.typography.labelLarge
@@ -157,94 +190,164 @@ fun DashboardScreen(
             }
         }
 
-        // Multi-Account Switcher Strip
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AccountFilterPill(
-                    label = "ทุกบัญชี (${data.accounts.size})",
-                    dotColor = PulseCyan,
-                    selected = data.selectedAccountId == null,
-                    onClick = { onSelectAccount(null) },
-                    modifier = Modifier.testTag("filter_all_accounts")
-                )
-                data.accountSummaries.forEach { summary ->
-                    AccountFilterPill(
-                        label = summary.account.label,
-                        dotColor = accountAccentColor(summary.account.accentColor),
-                        selected = data.selectedAccountId == summary.account.id,
-                        warningBadge = summary.statusLevel != QuotaHealthLevel.HEALTHY,
-                        onClick = { onSelectAccount(summary.account.id) }
-                    )
-                }
+        // Unacknowledged Alert Banner (only when alerts exist)
+        if (data.unacknowledgedAlertCount > 0) {
+            item {
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .clickable(onClick = onOpenAddAccount)
-                        .testTag("quick_add_account_chip")
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenAlertsTab),
+                    shape = RoundedCornerShape(14.dp),
+                    color = PulseAmber.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, PulseAmber.copy(alpha = 0.45f))
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = "เพิ่มบัญชี",
-                            tint = PulseCyan,
-                            modifier = Modifier.size(16.dp)
+                            imageVector = Icons.Rounded.NotificationsActive,
+                            contentDescription = "แจ้งเตือนโควตา",
+                            tint = PulseAmber,
+                            modifier = Modifier.size(20.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "เพิ่มบัญชี",
+                            text = "มีแจ้งเตือนโควตา ${data.unacknowledgedAlertCount} รายการ • แตะเพื่อดู",
                             style = MaterialTheme.typography.labelLarge,
-                            color = PulseCyan
+                            color = PulseAmber,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
             }
         }
 
-        // Active Quota Warning Banner
-        if (data.healthLevel != QuotaHealthLevel.HEALTHY || data.unacknowledgedAlertCount > 0) {
-            item {
-                val isCritical = data.healthLevel == QuotaHealthLevel.CRITICAL
-                val bannerColor = if (isCritical) PulseRose else PulseAmber
+        // 2. Clean Hero Summary Card
+        item {
+            CleanHeroSummaryCard(data = data)
+        }
+
+        // 3. Direct Action Buttons (No heavy wrapper card)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = onOpenManualLog,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp)
+                            .testTag("manual_log_action_button"),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.EditNote,
+                            contentDescription = "บันทึกการใช้งาน",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("บันทึกใช้งาน", maxLines = 1)
+                    }
+
+                    OutlinedButton(
+                        onClick = onOpenLiveProbe,
+                        enabled = !probeRunning,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp)
+                            .testTag("live_probe_action_button"),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        if (probeRunning) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Speed,
+                                contentDescription = "ทดสอบ API",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (probeRunning) "กำลังวัด…" else "ทดสอบ API",
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // Compact AI Audit Link
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(onClick = onOpenAlertsTab),
-                    shape = RoundedCornerShape(16.dp),
-                    color = bannerColor.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, bannerColor.copy(alpha = 0.45f))
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onLaunchDeepThinkingAudit)
+                        .testTag("deep_thinking_audit_button"),
+                    shape = RoundedCornerShape(14.dp),
+                    color = PulseIndigo.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, PulseIndigo.copy(alpha = 0.30f))
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            imageVector = if (isCritical) Icons.Rounded.WarningAmber else Icons.Rounded.NotificationsActive,
-                            contentDescription = "แจ้งเตือนโควตา",
-                            tint = bannerColor,
-                            modifier = Modifier.size(22.dp)
+                            imageVector = Icons.Rounded.Psychology,
+                            contentDescription = "ให้ AI วิเคราะห์โควตา",
+                            tint = PulseIndigo,
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "ให้ AI วิเคราะห์โควตาและแนะนำวิธีประหยัด",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = PulseIndigo,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = lastProbeOutput != null) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "ผลทดสอบ API ล่าสุด",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = PulseCyan
+                                )
+                                IconButton(
+                                    onClick = onDismissProbeOutput,
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "ปิดผลทดสอบ",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
                             Text(
-                                text = if (isCritical) "โควตาใกล้หมดระดับวิกฤต!" else "มีการแจ้งเตือนโควตา (${data.unacknowledgedAlertCount})",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = bannerColor
-                            )
-                            Text(
-                                text = "ใช้โควตาวันนี้ไปแล้ว ${data.usedPercent.toInt()}% • แตะเพื่อดูรายละเอียดและตั้งค่าแจ้งเตือน",
+                                text = lastProbeOutput.orEmpty(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -254,230 +357,8 @@ fun DashboardScreen(
             }
         }
 
-        // Hero Remaining Quota Ring Card
-        item {
-            HeroQuotaCard(data = data)
-        }
-
-        // 2x2 KPI Telemetry Grid (placed right under Hero for instant readability)
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    KpiMetricCard(
-                        title = "Token ใช้ไปวันนี้",
-                        value = formatCompactTokens(data.usedTokensToday),
-                        subtitle = "โควตาวันละ ${formatCompactTokens(data.totalDailyTokenLimit)}",
-                        accent = PulseCyan,
-                        modifier = Modifier.weight(1f)
-                    )
-                    KpiMetricCard(
-                        title = "คำขอวันนี้",
-                        value = "${data.usedRequestsToday} ครั้ง",
-                        subtitle = "เหลือ ${data.remainingRequestsToday} / ${data.totalDailyRequestLimit}",
-                        accent = PulseIndigo,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    KpiMetricCard(
-                        title = "ค่าใช้จ่ายวันนี้",
-                        value = formatCurrency(
-                            data.spentUsdToday,
-                            data.profile.currency,
-                            data.profile.thbRate
-                        ),
-                        subtitle = "เรต ฿${data.profile.thbRate}/USD • Free = ฿0",
-                        accent = PulseEmerald,
-                        modifier = Modifier.weight(1f)
-                    )
-                    KpiMetricCard(
-                        title = "ค่าใช้จ่ายเดือนนี้",
-                        value = formatCurrency(
-                            data.spentUsdMonth,
-                            data.profile.currency,
-                            data.profile.thbRate
-                        ),
-                        subtitle = "คาดสิ้นเดือน ${
-                            formatCurrency(
-                                data.projectedMonthEndUsd,
-                                data.profile.currency,
-                                data.profile.thbRate
-                            )
-                        }",
-                        accent = PulseAmber,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-
-        // Quick Action Controls: Manual Log + Live API Probe + Deep Thinking Advisor
-        item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Bolt,
-                                contentDescription = "เมนูลัด",
-                                tint = PulseCyan,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "บันทึกและวัดการใช้งาน",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                        }
-                        Text(
-                            text = "ยอดรวมคำนวณจากการบันทึกเอง, ทดสอบ API และแชท AI ในแอป",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = onOpenManualLog,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("manual_log_action_button"),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.EditNote,
-                                contentDescription = "บันทึกการใช้งาน",
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("บันทึกใช้งาน", maxLines = 1)
-                        }
-
-                        OutlinedButton(
-                            onClick = onOpenLiveProbe,
-                            enabled = !probeRunning,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("live_probe_action_button"),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            if (probeRunning) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.Speed,
-                                    contentDescription = "ทดสอบ API สด",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (probeRunning) "กำลังวัด…" else "ทดสอบ API",
-                                maxLines = 1
-                            )
-                        }
-                    }
-
-                    FilledTonalButton(
-                        onClick = onLaunchDeepThinkingAudit,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp)
-                            .testTag("deep_thinking_audit_button"),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = PulseIndigo.copy(alpha = 0.16f),
-                            contentColor = PulseIndigo
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Psychology,
-                            contentDescription = "วิเคราะห์เชิงลึก High Thinking",
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "ให้ AI ช่วยวิเคราะห์โควตา & ลดค่าใช้จ่าย",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    AnimatedVisibility(visible = lastProbeOutput != null) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "ผลการทดสอบ Gemini API ล่าสุด",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = PulseCyan
-                                    )
-                                    IconButton(
-                                        onClick = onDismissProbeOutput,
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Close,
-                                            contentDescription = "ปิดผลทดสอบ",
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = lastProbeOutput.orEmpty(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Daily Gemini API Usage Trends Chart (Interactive 7D/14D/30D)
-        item {
-            DailyUsageTrendChart(
-                allDailyBuckets30d = data.dailyBuckets30d,
-                currency = data.profile.currency,
-                thbRate = data.profile.thbRate,
-                userEmail = userEmail,
-                scopeLabel = data.selectedAccountLabel
-            )
-        }
-
-        // Multi-Account Comparison Section
-        if (data.accountSummaries.isNotEmpty()) {
+        // 4. Multi-Account Overview (ONLY shown when user has 2+ accounts)
+        if (data.accountSummaries.size > 1) {
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -485,12 +366,12 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "สถานะโควตาแยกตามบัญชี (${data.accountSummaries.size})",
-                        style = MaterialTheme.typography.titleLarge
+                        text = "แยกตามบัญชี (${data.accountSummaries.size})",
+                        style = MaterialTheme.typography.titleMedium
                     )
                     Text(
                         text = "แตะเพื่อกรอง",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -503,14 +384,15 @@ fun DashboardScreen(
                     currency = data.profile.currency,
                     thbRate = data.profile.thbRate,
                     onClick = {
-                        val next = if (data.selectedAccountId == summary.account.id) null else summary.account.id
-                        onSelectAccount(next)
+                        onSelectAccount(
+                            if (data.selectedAccountId == summary.account.id) null else summary.account.id
+                        )
                     }
                 )
             }
         }
 
-        // Real-Time Activity History Preview
+        // 5. Recent Usage History (Clean, non-truncated)
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -520,18 +402,18 @@ fun DashboardScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Rounded.History,
-                        contentDescription = "ประวัติเรียลไทม์",
+                        contentDescription = "รายการล่าสุด",
                         tint = PulseCyan,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "ประวัติการใช้งานแบบเรียลไทม์",
-                        style = MaterialTheme.typography.titleLarge
+                        text = "รายการล่าสุด",
+                        style = MaterialTheme.typography.titleMedium
                     )
                 }
                 Text(
-                    text = "ดูทั้งหมด",
+                    text = "ดูกราฟ & ทั้งหมด →",
                     style = MaterialTheme.typography.labelLarge,
                     color = PulseCyan,
                     modifier = Modifier
@@ -546,30 +428,20 @@ fun DashboardScreen(
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = "ยังไม่มีประวัติ",
-                            tint = PulseCyan.copy(alpha = 0.7f),
-                            modifier = Modifier.size(34.dp)
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "ยังไม่มีประวัติการใช้งาน Gemini API",
-                            style = MaterialTheme.typography.titleMedium
+                            text = "ยังไม่มีรายการใช้งาน",
+                            style = MaterialTheme.typography.titleSmall
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "กด \"ยิง API สด\" หรือแชทกับผู้ช่วย AI เพื่อวัด Token จริงแบบเรียลไทม์ หรือบันทึกการใช้งานจากโปรเจกต์ภายนอก",
+                            text = "กด \"บันทึกใช้งาน\" หรือ \"ทดสอบ API\" ด้านบน เพื่อเริ่มนับยอด Token และค่าใช้จ่าย",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -577,7 +449,7 @@ fun DashboardScreen(
                 }
             }
         } else {
-            items(data.filteredLogs.take(6), key = { it.id }) { log ->
+            items(data.filteredLogs.take(5), key = { it.id }) { log ->
                 UsageLogFeedCard(
                     log = log,
                     currency = data.profile.currency,
@@ -586,7 +458,250 @@ fun DashboardScreen(
             }
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { Spacer(modifier = Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+private fun CleanHeroSummaryCard(data: DashboardUiData) {
+    val animatedRemaining by animateFloatAsState(
+        targetValue = data.remainingPercent.coerceIn(0f, 100f) / 100f,
+        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        label = "quota_ring"
+    )
+    val statusColor = when (data.healthLevel) {
+        QuotaHealthLevel.HEALTHY -> PulseEmerald
+        QuotaHealthLevel.WARNING -> PulseAmber
+        QuotaHealthLevel.CRITICAL -> PulseRose
+    }
+    val usedPctRounded = data.usedPercent.roundToInt()
+    val remainPctRounded = if (data.usedPercent >= 100f) {
+        0
+    } else {
+        (100 - usedPctRounded).coerceIn(0, 100)
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            PulseCyan.copy(alpha = 0.08f),
+                            PulseIndigo.copy(alpha = 0.04f),
+                            Color.Transparent
+                        )
+                    )
+                )
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Top Row: Ring + Clear Today / Month numbers
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(116.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokePx = 11.dp.toPx()
+                        val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                        val topLeft = Offset(strokePx / 2f, strokePx / 2f)
+
+                        drawArc(
+                            color = Color(0xFF1E293B),
+                            startAngle = 135f,
+                            sweepAngle = 270f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                        )
+                        drawArc(
+                            brush = Brush.sweepGradient(
+                                listOf(statusColor, PulseCyan, statusColor)
+                            ),
+                            startAngle = 135f,
+                            sweepAngle = 270f * animatedRemaining,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                        )
+                    }
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "$remainPctRounded%",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "คงเหลือวันนี้",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Status badge
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = statusColor.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = "● ${data.healthLevel.thaiLabel}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = statusColor,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
+
+                    // Today Usage
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = "ใช้ไปวันนี้",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${formatCompactTokens(data.usedTokensToday)} / ${formatCompactTokens(data.totalDailyTokenLimit)}",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = MonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = PulseCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${data.usedRequestsToday} ครั้ง • ${
+                                formatCurrency(
+                                    data.spentUsdToday,
+                                    data.profile.currency,
+                                    data.profile.thbRate
+                                )
+                            }",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    // Monthly Spend
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = "ค่าใช้จ่ายเดือนนี้",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = formatCurrency(
+                                data.spentUsdMonth,
+                                data.profile.currency,
+                                data.profile.thbRate
+                            ),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = MonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = PulseEmerald,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            // Bottom: 2 Slim, Clean Monthly Progress Rows
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SimpleProgressRow(
+                    label = "Token เดือนนี้",
+                    valueText = "${formatCompactTokens(data.usedTokensMonth)} / ${formatCompactTokens(data.totalMonthlyTokenQuota)}",
+                    percent = data.monthlyTokenUsagePercent
+                )
+                if (data.totalMonthlyBudgetUsd > 0.0) {
+                    SimpleProgressRow(
+                        label = "งบเดือนนี้",
+                        valueText = "${
+                            formatCurrency(
+                                data.spentUsdMonth,
+                                data.profile.currency,
+                                data.profile.thbRate
+                            )
+                        } / ${
+                            formatCurrency(
+                                data.totalMonthlyBudgetUsd,
+                                data.profile.currency,
+                                data.profile.thbRate
+                            )
+                        }",
+                        percent = data.monthlyBudgetUsagePercent
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimpleProgressRow(
+    label: String,
+    valueText: String,
+    percent: Float
+) {
+    val barColor = when {
+        percent >= 95f -> PulseRose
+        percent >= 80f -> PulseAmber
+        else -> PulseCyan
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "$label ($valueText)",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "${percent.roundToInt()}%",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = MonoFontFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = barColor
+            )
+        }
+        LinearProgressIndicator(
+            progress = { (percent / 100f).coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(4.dp)),
+            color = barColor,
+            trackColor = Color(0xFF1E293B)
+        )
     }
 }
 
@@ -601,7 +716,7 @@ private fun AccountFilterPill(
 ) {
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = if (selected) dotColor.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surface,
+        color = if (selected) dotColor.copy(alpha = 0.20f) else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
             color = if (selected) dotColor else MaterialTheme.colorScheme.outlineVariant
@@ -611,7 +726,7 @@ private fun AccountFilterPill(
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -625,226 +740,6 @@ private fun AccountFilterPill(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
-private fun HeroQuotaCard(data: DashboardUiData) {
-    val animatedRemaining by animateFloatAsState(
-        targetValue = data.remainingPercent.coerceIn(0f, 100f) / 100f,
-        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
-        label = "quota_ring"
-    )
-    val statusColor = when (data.healthLevel) {
-        QuotaHealthLevel.HEALTHY -> PulseEmerald
-        QuotaHealthLevel.WARNING -> PulseAmber
-        QuotaHealthLevel.CRITICAL -> PulseRose
-    }
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            Color(0xFF101C34),
-                            Color(0xFF0C1527),
-                            Color(0xFF131D38)
-                        )
-                    )
-                )
-                .padding(18.dp)
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(18.dp)
-                ) {
-                    // Radial Gauge Canvas
-                    Box(
-                        modifier = Modifier.size(134.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val strokePx = 12.dp.toPx()
-                            val arcSize = Size(size.width - strokePx, size.height - strokePx)
-                            val topLeft = Offset(strokePx / 2f, strokePx / 2f)
-
-                            // Background track
-                            drawArc(
-                                color = Color(0xFF1E293B),
-                                startAngle = 135f,
-                                sweepAngle = 270f,
-                                useCenter = false,
-                                topLeft = topLeft,
-                                size = arcSize,
-                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                            )
-
-                            // Remaining quota arc
-                            val sweep = (270f * animatedRemaining).coerceAtLeast(4f)
-                            drawArc(
-                                brush = Brush.sweepGradient(
-                                    colors = listOf(PulseCyan, PulseIndigo, statusColor, PulseCyan)
-                                ),
-                                startAngle = 135f,
-                                sweepAngle = sweep,
-                                useCenter = false,
-                                topLeft = topLeft,
-                                size = arcSize,
-                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                            )
-                        }
-
-                        val usedPctRounded = data.usedPercent.roundToInt()
-                        val remainPctRounded = if (data.usedPercent >= 100f) {
-                            0
-                        } else {
-                            (100 - usedPctRounded).coerceIn(0, 100)
-                        }
-
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "$remainPctRounded%",
-                                style = MaterialTheme.typography.displaySmall.copy(
-                                    fontFamily = DisplayFontFamily,
-                                    fontSize = 30.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "โควตาวันนี้คงเหลือ",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    // Right Telemetry Breakdown
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = statusColor.copy(alpha = 0.16f)
-                        ) {
-                            Text(
-                                text = "● ${data.healthLevel.thaiLabel}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = statusColor,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-
-                        Text(
-                            text = data.selectedAccountLabel,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        val usedPctLabel = data.usedPercent.roundToInt()
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "เหลือ ${formatCompactTokens(data.remainingTokensToday)} tokens",
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontFamily = MonoFontFamily,
-                                    fontSize = 17.sp
-                                ),
-                                color = PulseCyan
-                            )
-                            Text(
-                                text = if (usedPctLabel > 100) {
-                                    "เกินโควตารายวัน ($usedPctLabel%)"
-                                } else {
-                                    "ใช้ไปแล้ว $usedPctLabel% ของโควตารายวัน"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (usedPctLabel > 100) PulseRose else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-                MonthlyQuotaMilestoneBar(
-                    title = "โควตา Token เดือนนี้",
-                    monthlyQuotaPercent = data.monthlyTokenUsagePercent,
-                    usedLabel = "${formatCompactTokens(data.usedTokensMonth)} tok",
-                    limitLabel = "${formatCompactTokens(data.totalMonthlyTokenQuota)} tok"
-                )
-                if (data.totalMonthlyBudgetUsd > 0.0) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    MonthlyQuotaMilestoneBar(
-                        title = "งบประมาณเดือนนี้",
-                        monthlyQuotaPercent = data.monthlyBudgetUsagePercent,
-                        usedLabel = formatCurrency(
-                            data.spentUsdMonth,
-                            data.profile.currency,
-                            data.profile.thbRate
-                        ),
-                        limitLabel = formatCurrency(
-                            data.totalMonthlyBudgetUsd,
-                            data.profile.currency,
-                            data.profile.thbRate
-                        )
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun KpiMetricCard(
-    title: String,
-    value: String,
-    subtitle: String,
-    accent: Color,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = MonoFontFamily,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = accent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -870,9 +765,9 @@ private fun AccountHealthRowCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = if (selected) accent.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
@@ -894,7 +789,7 @@ private fun AccountHealthRowCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(10.dp)
+                            .size(9.dp)
                             .clip(CircleShape)
                             .background(accent)
                     )
@@ -902,29 +797,26 @@ private fun AccountHealthRowCard(
                     Column {
                         Text(
                             text = summary.account.label,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${summary.account.accountEmail} • ${planDisplayName(summary.account.planTier)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = planDisplayName(summary.account.planTier),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "เหลือ ${summary.remainingPercent.toInt()}%",
+                        text = "เหลือ ${summary.remainingPercent.roundToInt()}%",
                         style = MaterialTheme.typography.labelLarge.copy(fontFamily = MonoFontFamily),
                         color = progressColor
                     )
                     Text(
                         text = formatCurrency(summary.spentUsdMonth, currency, thbRate),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -945,12 +837,12 @@ private fun AccountHealthRowCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "ใช้ไป ${formatCompactTokens(summary.usedTokensToday)} / ${formatCompactTokens(summary.account.dailyTokenLimit)}",
+                    text = "วันนี้ ${formatCompactTokens(summary.usedTokensToday)} / ${formatCompactTokens(summary.account.dailyTokenLimit)} tok",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "${summary.usedRequestsToday} req วันนี้",
+                    text = "${summary.usedRequestsToday} ครั้ง",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1009,7 +901,7 @@ fun UsageLogFeedCard(
                     ) {
                         Text(
                             text = sourceDisplayName(log.sourceType),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = PulseIndigo,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
@@ -1038,23 +930,23 @@ fun UsageLogFeedCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${log.accountLabel} • ${formatCompactTokens(log.totalTokens)} tok (${formatCompactTokens(log.inputTokens)} in / ${formatCompactTokens(log.outputTokens)} out)",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = "${formatCompactTokens(log.totalTokens)} tok (${formatCompactTokens(log.inputTokens)} in / ${formatCompactTokens(log.outputTokens)} out)",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "${log.latencyMs}ms • $timeText",
+                    text = timeText,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (onDelete != null) {
                     IconButton(
                         onClick = onDelete,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(30.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
