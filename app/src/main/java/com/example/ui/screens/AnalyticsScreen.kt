@@ -173,10 +173,27 @@ fun AnalyticsScreen(
                         style = MaterialTheme.typography.titleMedium
                     )
                     MonthlyQuotaMilestoneBar(
-                        monthlyQuotaPercent = data.monthlyQuotaPercent,
+                        title = "โควตา Token เดือนนี้",
+                        monthlyQuotaPercent = data.monthlyTokenUsagePercent,
                         usedLabel = "${formatCompactTokens(data.usedTokensMonth)} tok",
                         limitLabel = "${formatCompactTokens(data.totalMonthlyTokenQuota)} tok"
                     )
+                    if (data.totalMonthlyBudgetUsd > 0.0) {
+                        MonthlyQuotaMilestoneBar(
+                            title = "งบประมาณเดือนนี้",
+                            monthlyQuotaPercent = data.monthlyBudgetUsagePercent,
+                            usedLabel = formatCurrency(
+                                data.spentUsdMonth,
+                                data.profile.currency,
+                                data.profile.thbRate
+                            ),
+                            limitLabel = formatCurrency(
+                                data.totalMonthlyBudgetUsd,
+                                data.profile.currency,
+                                data.profile.thbRate
+                            )
+                        )
+                    }
                 }
             }
         }

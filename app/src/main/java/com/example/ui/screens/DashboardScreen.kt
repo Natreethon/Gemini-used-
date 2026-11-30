@@ -85,6 +85,7 @@ import com.example.ui.theme.accountAccentColor
 import com.example.viewmodel.DashboardUiData
 import java.text.SimpleDateFormat
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun DashboardScreen(
@@ -258,18 +259,7 @@ fun DashboardScreen(
             HeroQuotaCard(data = data)
         }
 
-        // Daily Gemini API Usage Trends Chart (Interactive 7D/14D/30D)
-        item {
-            DailyUsageTrendChart(
-                allDailyBuckets30d = data.dailyBuckets30d,
-                currency = data.profile.currency,
-                thbRate = data.profile.thbRate,
-                userEmail = userEmail,
-                scopeLabel = data.selectedAccountLabel
-            )
-        }
-
-        // 2x2 KPI Telemetry Grid
+        // 2x2 KPI Telemetry Grid (placed right under Hero for instant readability)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -277,15 +267,15 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     KpiMetricCard(
-                        title = "Gemini API ใช้ไปวันนี้",
+                        title = "Token ใช้ไปวันนี้",
                         value = formatCompactTokens(data.usedTokensToday),
-                        subtitle = "จาก ${formatCompactTokens(data.totalDailyTokenLimit)} tokens",
+                        subtitle = "โควตาวันละ ${formatCompactTokens(data.totalDailyTokenLimit)}",
                         accent = PulseCyan,
                         modifier = Modifier.weight(1f)
                     )
                     KpiMetricCard(
-                        title = "คำขอ API วันนี้",
-                        value = "${data.usedRequestsToday}",
+                        title = "คำขอวันนี้",
+                        value = "${data.usedRequestsToday} ครั้ง",
                         subtitle = "เหลือ ${data.remainingRequestsToday} / ${data.totalDailyRequestLimit}",
                         accent = PulseIndigo,
                         modifier = Modifier.weight(1f)
@@ -302,7 +292,7 @@ fun DashboardScreen(
                             data.profile.currency,
                             data.profile.thbRate
                         ),
-                        subtitle = "คำนวณตามราคาจริงรายโมเดล",
+                        subtitle = "เรต ฿${data.profile.thbRate}/USD • Free = ฿0",
                         accent = PulseEmerald,
                         modifier = Modifier.weight(1f)
                     )
@@ -327,7 +317,7 @@ fun DashboardScreen(
             }
         }
 
-        // Quick Action Controls: Live API Probe + Manual Log + Deep Thinking Advisor
+        // Quick Action Controls: Manual Log + Live API Probe + Deep Thinking Advisor
         item {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -339,17 +329,24 @@ fun DashboardScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Bolt,
-                            contentDescription = "วัดผลสด",
-                            tint = PulseCyan,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bolt,
+                                contentDescription = "เมนูลัด",
+                                tint = PulseCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "บันทึกและวัดการใช้งาน",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
                         Text(
-                            text = "วัดการใช้งาน Gemini API และวิเคราะห์ด้วย AI",
-                            style = MaterialTheme.typography.titleMedium
+                            text = "ยอดรวมคำนวณจากการบันทึกเอง, ทดสอบ API และแชท AI ในแอป",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -358,35 +355,6 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Button(
-                            onClick = onOpenLiveProbe,
-                            enabled = !probeRunning,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("live_probe_action_button"),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            if (probeRunning) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.Speed,
-                                    contentDescription = "ทดสอบ API สด",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (probeRunning) "กำลังวัดผล…" else "ยิง API สด",
-                                maxLines = 1
-                            )
-                        }
-
-                        OutlinedButton(
                             onClick = onOpenManualLog,
                             modifier = Modifier
                                 .weight(1f)
@@ -400,7 +368,35 @@ fun DashboardScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("บันทึกเอง", maxLines = 1)
+                            Text("บันทึกใช้งาน", maxLines = 1)
+                        }
+
+                        OutlinedButton(
+                            onClick = onOpenLiveProbe,
+                            enabled = !probeRunning,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("live_probe_action_button"),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            if (probeRunning) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Speed,
+                                    contentDescription = "ทดสอบ API สด",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (probeRunning) "กำลังวัด…" else "ทดสอบ API",
+                                maxLines = 1
+                            )
                         }
                     }
 
@@ -408,22 +404,22 @@ fun DashboardScreen(
                         onClick = onLaunchDeepThinkingAudit,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .height(44.dp)
                             .testTag("deep_thinking_audit_button"),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = PulseIndigo.copy(alpha = 0.18f),
+                            containerColor = PulseIndigo.copy(alpha = 0.16f),
                             contentColor = PulseIndigo
                         )
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Psychology,
                             contentDescription = "วิเคราะห์เชิงลึก High Thinking",
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "วิเคราะห์โควตา & ลดค่าใช้จ่าย (Gemini 4 Carbon High Thinking)",
+                            text = "ให้ AI ช่วยวิเคราะห์โควตา & ลดค่าใช้จ่าย",
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -467,6 +463,17 @@ fun DashboardScreen(
                     }
                 }
             }
+        }
+
+        // Daily Gemini API Usage Trends Chart (Interactive 7D/14D/30D)
+        item {
+            DailyUsageTrendChart(
+                allDailyBuckets30d = data.dailyBuckets30d,
+                currency = data.profile.currency,
+                thbRate = data.profile.thbRate,
+                userEmail = userEmail,
+                scopeLabel = data.selectedAccountLabel
+            )
         }
 
         // Multi-Account Comparison Section
@@ -699,9 +706,16 @@ private fun HeroQuotaCard(data: DashboardUiData) {
                             )
                         }
 
+                        val usedPctRounded = data.usedPercent.roundToInt()
+                        val remainPctRounded = if (data.usedPercent >= 100f) {
+                            0
+                        } else {
+                            (100 - usedPctRounded).coerceIn(0, 100)
+                        }
+
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = "${data.remainingPercent.toInt()}%",
+                                text = "$remainPctRounded%",
                                 style = MaterialTheme.typography.displaySmall.copy(
                                     fontFamily = DisplayFontFamily,
                                     fontSize = 30.sp
@@ -709,7 +723,7 @@ private fun HeroQuotaCard(data: DashboardUiData) {
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "โควตาคงเหลือ",
+                                text = "โควตาวันนี้คงเหลือ",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -741,6 +755,7 @@ private fun HeroQuotaCard(data: DashboardUiData) {
                             overflow = TextOverflow.Ellipsis
                         )
 
+                        val usedPctLabel = data.usedPercent.roundToInt()
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = "เหลือ ${formatCompactTokens(data.remainingTokensToday)} tokens",
@@ -751,35 +766,41 @@ private fun HeroQuotaCard(data: DashboardUiData) {
                                 color = PulseCyan
                             )
                             Text(
-                                text = "ใช้ไปแล้ว ${data.usedPercent.toInt()}% ของโควตารายวัน",
+                                text = if (usedPctLabel > 100) {
+                                    "เกินโควตารายวัน ($usedPctLabel%)"
+                                } else {
+                                    "ใช้ไปแล้ว $usedPctLabel% ของโควตารายวัน"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (usedPctLabel > 100) PulseRose else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-
-                        val budgetPct = if (data.totalMonthlyBudgetUsd > 0.0) {
-                            ((data.spentUsdMonth / data.totalMonthlyBudgetUsd) * 100.0).toInt()
-                                .coerceIn(0, 999)
-                        } else 0
-                        Text(
-                            text = "งบเดือนนี้: $budgetPct% (${
-                                formatCurrency(
-                                    data.totalMonthlyBudgetUsd,
-                                    data.profile.currency,
-                                    data.profile.thbRate
-                                )
-                            })",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = PulseIndigo
-                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(14.dp))
                 MonthlyQuotaMilestoneBar(
-                    monthlyQuotaPercent = data.monthlyQuotaPercent,
+                    title = "โควตา Token เดือนนี้",
+                    monthlyQuotaPercent = data.monthlyTokenUsagePercent,
                     usedLabel = "${formatCompactTokens(data.usedTokensMonth)} tok",
                     limitLabel = "${formatCompactTokens(data.totalMonthlyTokenQuota)} tok"
                 )
+                if (data.totalMonthlyBudgetUsd > 0.0) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    MonthlyQuotaMilestoneBar(
+                        title = "งบประมาณเดือนนี้",
+                        monthlyQuotaPercent = data.monthlyBudgetUsagePercent,
+                        usedLabel = formatCurrency(
+                            data.spentUsdMonth,
+                            data.profile.currency,
+                            data.profile.thbRate
+                        ),
+                        limitLabel = formatCurrency(
+                            data.totalMonthlyBudgetUsd,
+                            data.profile.currency,
+                            data.profile.thbRate
+                        )
+                    )
+                }
             }
         }
     }

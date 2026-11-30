@@ -137,7 +137,11 @@ fun DailyUsageTrendChart(
 
     val maxVal = (seriesTotals.maxOrNull() ?: 0.0).coerceAtLeast(1e-6)
     val hasAnyData = seriesTotals.any { it > 0.0 }
-    val totalPeriodTokens = visibleBuckets.sumOf { it.totalTokens }
+    val totalPeriodTokens = visibleBuckets.sumOf { bucket ->
+        val inTok = if (showInputSeries) bucket.inputTokens else 0L
+        val outTok = if (showOutputSeries) bucket.outputTokens else 0L
+        if (showInputSeries && showOutputSeries) bucket.totalTokens else (inTok + outTok)
+    }
     val totalPeriodCost = visibleBuckets.sumOf { it.costUsd }
     val totalPeriodRequests = visibleBuckets.sumOf { it.requestCount }
 
@@ -675,7 +679,8 @@ fun MonthlyQuotaMilestoneBar(
     monthlyQuotaPercent: Float,
     usedLabel: String,
     limitLabel: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    title: String = "โควตา Token เดือนนี้"
 ) {
     val clampedFraction = (monthlyQuotaPercent / 100f).coerceIn(0f, 1f)
     val barColor = when {
@@ -694,7 +699,7 @@ fun MonthlyQuotaMilestoneBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "โควตารายเดือน ($usedLabel / $limitLabel)",
+                text = "$title ($usedLabel / $limitLabel)",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

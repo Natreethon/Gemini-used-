@@ -86,7 +86,7 @@ class UsageRepository(
         emitAll(
             db.collection("users").document(uid).collection("usage_logs")
                 .orderBy("createdAt", Query.Direction.DESCENDING)
-                .limit(250)
+                .limit(2000)
                 .snapshots()
                 .map { snap ->
                     snap.toObjects(
@@ -185,6 +185,7 @@ class UsageRepository(
     suspend fun updateUserPreferences(
         userId: String,
         currency: String? = null,
+        thbRate: Double? = null,
         globalAlertsEnabled: Boolean? = null,
         defaultAlertThreshold: Long? = null,
         selectedWidgetAccountId: String? = null
@@ -198,6 +199,9 @@ class UsageRepository(
             currency?.let {
                 require(it in listOf("THB", "USD")) { "Invalid currency" }
                 updates["currency"] = it
+            }
+            thbRate?.let {
+                updates["thbRate"] = it.coerceIn(1.0, 100.0)
             }
             globalAlertsEnabled?.let { updates["globalAlertsEnabled"] = it }
             defaultAlertThreshold?.let {
@@ -339,8 +343,27 @@ class UsageRepository(
         return try {
             val uid = requireUserId(userId)
             require(accountId.isNotBlank()) { "Account ID is required" }
-            db.collection("users").document(uid)
-                .collection("accounts").document(accountId)
+            val userDoc = db.collection("users").document(uid)
+
+            // Clean up orphaned usage_logs and alert_events belonging to this account
+            val logsSnap = userDoc.collection("usage_logs")
+                .whereEqualTo("accountId", accountId)
+                .get()
+                .await()
+            val alertsSnap = userDoc.collection("alert_events")
+                .whereEqualTo("accountId", accountId)
+                .get()
+                .await()
+
+            val refsToDelete = logsSnap.documents.map { it.reference } +
+                alertsSnap.documents.map { it.reference }
+            refsToDelete.chunked(400).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { ref -> batch.delete(ref) }
+                batch.commit().await()
+            }
+
+            userDoc.collection("accounts").document(accountId)
                 .delete()
                 .await()
             Result.success(Unit)
@@ -362,7 +385,9 @@ class UsageRepository(
         outputTokens: Long,
         latencyMs: Long,
         dayKey: String = todayDayKey(),
-        note: String? = null
+        note: String? = null,
+        totalTokens: Long? = null,
+        planTier: String = "PAY_AS_YOU_GO"
     ): Result<String> {
         var path = "users/$userId/usage_logs"
         return try {
@@ -370,12 +395,20 @@ class UsageRepository(
             require(accountId.isNotBlank()) { "Account ID is required" }
             val safeInput = inputTokens.coerceIn(0L, 100_000_000L)
             val safeOutput = outputTokens.coerceIn(0L, 100_000_000L)
-            val safeTotal = (safeInput + safeOutput).coerceIn(0L, 200_000_000L)
+            val baseSum = (safeInput + safeOutput).coerceIn(0L, 200_000_000L)
+            val safeTotal = (totalTokens ?: baseSum).coerceAtLeast(baseSum).coerceIn(0L, 200_000_000L)
+            val thinkingTokens = (safeTotal - baseSum).coerceAtLeast(0L)
             val safeModel = modelName.trim().ifBlank { "gemini-4-hydrogen" }.take(80)
             val safeSource = sourceType.takeIf {
                 it in listOf("LIVE_API", "CHAT_ADVISOR", "DEEP_THINKING", "MANUAL_LOG")
             } ?: "LIVE_API"
-            val costUsd = GeminiModelCatalog.calculateCostUsd(safeModel, safeInput, safeOutput)
+            val costUsd = GeminiModelCatalog.calculateCostUsd(
+                modelId = safeModel,
+                inputTokens = safeInput,
+                outputTokens = safeOutput,
+                thinkingTokens = thinkingTokens,
+                planTier = planTier
+            )
             val safeDayKey = if (dayKey.matches(Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))) {
                 dayKey
             } else {

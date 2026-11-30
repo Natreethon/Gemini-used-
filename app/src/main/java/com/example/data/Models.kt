@@ -141,10 +141,22 @@ object GeminiModelCatalog {
             )
     }
 
-    fun calculateCostUsd(modelId: String, inputTokens: Long, outputTokens: Long): Double {
+    fun isZeroPerTokenCostPlan(planTier: String): Boolean {
+        return planTier in listOf("FREE", "AI_PRO", "AI_ULTRA")
+    }
+
+    fun calculateCostUsd(
+        modelId: String,
+        inputTokens: Long,
+        outputTokens: Long,
+        thinkingTokens: Long = 0L,
+        planTier: String = "PAY_AS_YOU_GO"
+    ): Double {
+        if (isZeroPerTokenCostPlan(planTier)) return 0.0
         val pricing = pricingFor(modelId)
         val inputCost = (inputTokens.coerceAtLeast(0L) / 1_000_000.0) * pricing.inputUsdPerMillion
-        val outputCost = (outputTokens.coerceAtLeast(0L) / 1_000_000.0) * pricing.outputUsdPerMillion
+        val billableOutput = outputTokens.coerceAtLeast(0L) + thinkingTokens.coerceAtLeast(0L)
+        val outputCost = (billableOutput / 1_000_000.0) * pricing.outputUsdPerMillion
         return (inputCost + outputCost).coerceIn(0.0, 10_000.0)
     }
 }

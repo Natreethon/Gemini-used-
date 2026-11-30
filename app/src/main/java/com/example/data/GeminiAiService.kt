@@ -166,13 +166,16 @@ class GeminiAiService {
 
             val latency = (System.currentTimeMillis() - startedAt).coerceAtLeast(1L)
             if (promptTokens == 0L) {
-                promptTokens = (promptWithContext.length / 4L).coerceAtLeast(16L)
+                val historyText = history.takeLast(14).joinToString("\n") { it.text }
+                promptTokens = estimateTokens(historyText + "\n" + promptWithContext).coerceAtLeast(16L)
             }
             if (candidateTokens == 0L) {
-                candidateTokens = (finalText.length / 4L).coerceAtLeast(16L)
+                candidateTokens = estimateTokens(finalText).coerceAtLeast(16L)
             }
-            if (totalTokens == 0L) {
-                totalTokens = promptTokens + candidateTokens
+            totalTokens = if (totalTokens == 0L) {
+                promptTokens + candidateTokens
+            } else {
+                totalTokens.coerceAtLeast(promptTokens + candidateTokens)
             }
 
             Result.success(
@@ -214,11 +217,12 @@ class GeminiAiService {
             val latency = (System.currentTimeMillis() - startedAt).coerceAtLeast(1L)
             val meta = response.usageMetadata
             val inputTokens = (meta?.promptTokenCount?.toLong() ?: 0L)
-                .takeIf { it > 0L } ?: (prompt.length / 4L).coerceAtLeast(12L)
+                .takeIf { it > 0L } ?: estimateTokens(prompt).coerceAtLeast(12L)
             val outputTokens = (meta?.candidatesTokenCount?.toLong() ?: 0L)
-                .takeIf { it > 0L } ?: (text.length / 4L).coerceAtLeast(12L)
-            val totalTokens = (meta?.totalTokenCount?.toLong() ?: 0L)
-                .takeIf { it > 0L } ?: (inputTokens + outputTokens)
+                .takeIf { it > 0L } ?: estimateTokens(text).coerceAtLeast(12L)
+            val totalTokens = ((meta?.totalTokenCount?.toLong() ?: 0L)
+                .takeIf { it > 0L } ?: (inputTokens + outputTokens))
+                .coerceAtLeast(inputTokens + outputTokens)
 
             Result.success(
                 AiGenerationMeterResult(
@@ -241,5 +245,19 @@ class GeminiAiService {
             Log.e(AI_TAG, "API probe failed for ${mode.modelId}", e)
             Result.failure(e)
         }
+    }
+
+    /**
+     * Fallback token estimator when usageMetadata is absent.
+     * Thai / non-ASCII scripts average ~1.5 chars per token, while ASCII averages ~4 chars per token.
+     */
+    private fun estimateTokens(text: String): Long {
+        if (text.isBlank()) return 0L
+        var asciiChars = 0L
+        var nonAsciiChars = 0L
+        for (ch in text) {
+            if (ch.code < 128) asciiChars++ else nonAsciiChars++
+        }
+        return (asciiChars / 4L) + ((nonAsciiChars * 2L) / 3L)
     }
 }

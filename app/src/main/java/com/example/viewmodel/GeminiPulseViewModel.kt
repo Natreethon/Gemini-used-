@@ -26,6 +26,7 @@ import com.example.notifications.MonthlyQuotaMilestone
 import com.example.widget.WidgetUsageSnapshot
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +41,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.roundToInt
 
 private const val VM_TAG = "GeminiPulseVM"
 private const val STOP_TIMEOUT_MS = 5_000L
@@ -67,6 +69,8 @@ data class DashboardUiData(
     val totalMonthlyBudgetUsd: Double,
     val totalMonthlyTokenQuota: Long,
     val usedTokensMonth: Long,
+    val monthlyTokenUsagePercent: Float,
+    val monthlyBudgetUsagePercent: Float,
     val monthlyQuotaPercent: Float,
     val reachedMonthly80: Boolean,
     val reachedMonthly95: Boolean,
@@ -144,6 +148,8 @@ class GeminiPulseViewModel(
     private val _selectedAccountId = MutableStateFlow<String?>(null)
     val selectedAccountId: StateFlow<String?> = _selectedAccountId.asStateFlow()
 
+    private val _currentDayKey = MutableStateFlow(todayDayKey())
+
     private val _advisorState = MutableStateFlow(AdvisorUiState())
     val advisorState: StateFlow<AdvisorUiState> = _advisorState.asStateFlow()
 
@@ -206,6 +212,16 @@ class GeminiPulseViewModel(
                     message = err.localizedMessage ?: "ไม่สามารถตั้งค่าบัญชีเริ่มต้นได้",
                     isError = true
                 )
+            }
+        }
+        // Automatically refresh "today" metrics if the app stays open across midnight
+        viewModelScope.launch {
+            while (true) {
+                delay(60_000L)
+                val latestDay = todayDayKey()
+                if (_currentDayKey.value != latestDay) {
+                    _currentDayKey.value = latestDay
+                }
             }
         }
     }
@@ -649,10 +665,16 @@ class GeminiPulseViewModel(
             )
 
             result.onSuccess { meter ->
+                val targetAccount = ready?.accounts?.firstOrNull { it.id == _selectedAccountId.value }
+                    ?: ready?.accounts?.firstOrNull()
+                val planTier = targetAccount?.planTier ?: "PAY_AS_YOU_GO"
+                val thinkingTokens = (meter.totalTokens - meter.inputTokens - meter.outputTokens).coerceAtLeast(0L)
                 val costUsd = GeminiModelCatalog.calculateCostUsd(
-                    meter.modelId,
-                    meter.inputTokens,
-                    meter.outputTokens
+                    modelId = meter.modelId,
+                    inputTokens = meter.inputTokens,
+                    outputTokens = meter.outputTokens,
+                    thinkingTokens = thinkingTokens,
+                    planTier = planTier
                 )
                 _advisorState.update { state ->
                     state.copy(
@@ -672,8 +694,6 @@ class GeminiPulseViewModel(
                 }
 
                 // Automatically meter this real Gemini call into Firestore for the active account
-                val targetAccount = ready?.accounts?.firstOrNull { it.id == _selectedAccountId.value }
-                    ?: ready?.accounts?.firstOrNull()
                 if (ready != null && targetAccount != null) {
                     repository.recordUsageLog(
                         userId = currentUserId,
@@ -685,7 +705,9 @@ class GeminiPulseViewModel(
                         outputTokens = meter.outputTokens,
                         latencyMs = meter.latencyMs,
                         dayKey = todayDayKey(),
-                        note = trimmed.take(120)
+                        note = trimmed.take(120),
+                        totalTokens = meter.totalTokens,
+                        planTier = targetAccount.planTier
                     )
                     evaluateQuotaAlertAfterWrite(
                         readyData = ready,
@@ -876,15 +898,18 @@ class GeminiPulseViewModel(
             )
         }
 
+        val activeAccountIds = accounts.map { it.id }.toSet()
+        val validLogs = logs.filter { it.accountId in activeAccountIds }
+
         val scopedAccounts = if (selectedAccountId == null) {
             accounts
         } else {
             accounts.filter { it.id == selectedAccountId }
         }
         val scopedLogs = if (selectedAccountId == null) {
-            logs
+            validLogs
         } else {
-            logs.filter { it.accountId == selectedAccountId }
+            validLogs.filter { it.accountId == selectedAccountId }
         }
         val scopedTodayLogs = scopedLogs.filter { it.dayKey == today }
         val scopedMonthLogs = scopedLogs.filter { it.dayKey.startsWith(monthPrefix) }
@@ -893,7 +918,7 @@ class GeminiPulseViewModel(
         val usedTokensToday = scopedTodayLogs.sumOf { it.totalTokens }
         val remainingTokensToday = (totalDailyTokenLimit - usedTokensToday).coerceAtLeast(0L)
         val usedPercent = ((usedTokensToday.toDouble() / totalDailyTokenLimit.toDouble()) * 100.0)
-            .toFloat().coerceIn(0f, 100f)
+            .toFloat().coerceIn(0f, 999f)
         val remainingPercent = (100f - usedPercent).coerceIn(0f, 100f)
 
         val totalDailyRequestLimit = scopedAccounts.sumOf { it.dailyRequestLimit }.coerceAtLeast(1L)
@@ -1039,7 +1064,7 @@ class GeminiPulseViewModel(
         val limit = widgetAccounts.sumOf { it.dailyTokenLimit }.coerceAtLeast(1L)
         val used = todayLogs.sumOf { it.totalTokens }
         val remain = (limit - used).coerceAtLeast(0L)
-        val usedPct = ((used.toDouble() / limit.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+        val usedPct = ((used.toDouble() / limit.toDouble()) * 100.0).roundToInt().coerceIn(0, 100)
         val remainPct = (100 - usedPct).coerceIn(0, 100)
         val threshold = widgetAccounts.firstOrNull()?.alertThresholdPercent?.toInt()
             ?: profile.defaultAlertThreshold.toInt()
