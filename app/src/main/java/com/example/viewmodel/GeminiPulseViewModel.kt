@@ -1006,7 +1006,7 @@ class GeminiPulseViewModel(
         val widgetSummary = buildWidgetSnapshot(
             profile = profile,
             accounts = accounts,
-            logs = logs,
+            logs = validLogs,
             today = today,
             monthPrefix = monthPrefix
         )
@@ -1028,6 +1028,8 @@ class GeminiPulseViewModel(
             totalMonthlyBudgetUsd = totalMonthlyBudgetUsd,
             totalMonthlyTokenQuota = totalMonthlyTokenQuota,
             usedTokensMonth = usedTokensMonth,
+            monthlyTokenUsagePercent = monthlyTokenPctAll,
+            monthlyBudgetUsagePercent = monthlyBudgetPctAll,
             monthlyQuotaPercent = monthlyQuotaPercent,
             reachedMonthly80 = reachedMonthly80,
             reachedMonthly95 = reachedMonthly95,
@@ -1039,7 +1041,7 @@ class GeminiPulseViewModel(
             dailyBuckets30d = dailyBuckets30d,
             modelBreakdown = modelBreakdown,
             filteredLogs = scopedLogs,
-            allLogsCount = logs.size,
+            allLogsCount = validLogs.size,
             alertEvents = alerts,
             unacknowledgedAlertCount = alerts.count { !it.acknowledged },
             widgetPreview = widgetSummary
