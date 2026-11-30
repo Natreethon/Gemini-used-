@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer precision telemetry arc -->
+    <path
+        android:pathData="M54,24 A30,30 0 1,1 26.5,66"
+        android:strokeWidth="6"
+        android:strokeColor="#38BDF8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- Secondary accent arc -->
+    <path
+        android:pathData="M24.2,50 A30,30 0 0,1 44,25.7"
+        android:strokeWidth="6"
+        android:strokeColor="#818CF8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- Bold Gemini four-point star spark centered inside safe zone -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M54,34 C55.6,45.2 62.8,52.4 74,54 C62.8,55.6 55.6,62.8 54,74 C52.4,62.8 45.2,55.6 34,54 C45.2,52.4 52.4,45.2 54,34 Z" />
+    <!-- Inner luminous core diamond -->
+    <path
+        android:fillColor="#F0F9FF"
+        android:pathData="M54,46 L62,54 L54,62 L46,54 Z" />
+</vector>

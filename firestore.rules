@@ -1,0 +1,279 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.userId.size() <= 128 &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 &&
+             data.displayName.size() <= 80 &&
+             data.email is string &&
+             data.email.size() >= 3 &&
+             data.email.size() <= 160 &&
+             data.currency in ['THB', 'USD'] &&
+             data.thbRate is number &&
+             data.thbRate > 0 &&
+             data.thbRate <= 100 &&
+             data.globalAlertsEnabled is bool &&
+             data.defaultAlertThreshold is int &&
+             data.defaultAlertThreshold >= 10 &&
+             data.defaultAlertThreshold <= 100 &&
+             data.selectedWidgetAccountId is string &&
+             data.selectedWidgetAccountId.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGeminiAccount(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.userId.size() <= 128 &&
+             data.label is string &&
+             data.label.size() >= 1 &&
+             data.label.size() <= 60 &&
+             data.accountEmail is string &&
+             data.accountEmail.size() >= 3 &&
+             data.accountEmail.size() <= 160 &&
+             data.providerType in ['GEMINI_APP', 'GEMINI_API', 'VERTEX_AI'] &&
+             data.planTier in ['FREE', 'PAY_AS_YOU_GO', 'AI_PRO', 'AI_ULTRA'] &&
+             data.dailyTokenLimit is int &&
+             data.dailyTokenLimit >= 1000 &&
+             data.dailyTokenLimit <= 1000000000 &&
+             data.dailyRequestLimit is int &&
+             data.dailyRequestLimit >= 10 &&
+             data.dailyRequestLimit <= 1000000 &&
+             data.monthlyBudgetUsd is number &&
+             data.monthlyBudgetUsd >= 0 &&
+             data.monthlyBudgetUsd <= 100000 &&
+             data.alertThresholdPercent is int &&
+             data.alertThresholdPercent >= 10 &&
+             data.alertThresholdPercent <= 100 &&
+             data.alertsEnabled is bool &&
+             data.accentColor in ['cyan', 'indigo', 'emerald', 'amber', 'rose'] &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUsageLog(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.userId.size() <= 128 &&
+             isValidId(data.accountId) &&
+             data.accountLabel is string &&
+             data.accountLabel.size() >= 1 &&
+             data.accountLabel.size() <= 60 &&
+             data.modelName is string &&
+             data.modelName.size() >= 1 &&
+             data.modelName.size() <= 80 &&
+             data.sourceType in ['LIVE_API', 'CHAT_ADVISOR', 'DEEP_THINKING', 'MANUAL_LOG'] &&
+             data.inputTokens is int &&
+             data.inputTokens >= 0 &&
+             data.inputTokens <= 100000000 &&
+             data.outputTokens is int &&
+             data.outputTokens >= 0 &&
+             data.outputTokens <= 100000000 &&
+             data.totalTokens is int &&
+             data.totalTokens >= 0 &&
+             data.totalTokens <= 200000000 &&
+             data.costUsd is number &&
+             data.costUsd >= 0 &&
+             data.costUsd <= 10000 &&
+             data.latencyMs is int &&
+             data.latencyMs >= 0 &&
+             data.latencyMs <= 600000 &&
+             data.dayKey is string &&
+             data.dayKey.size() == 10 &&
+             data.dayKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAlertEvent(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.userId.size() <= 128 &&
+             isValidId(data.accountId) &&
+             data.accountLabel is string &&
+             data.accountLabel.size() >= 1 &&
+             data.accountLabel.size() <= 60 &&
+             data.severity in ['WARNING', 'CRITICAL', 'BUDGET'] &&
+             data.usagePercent is int &&
+             data.usagePercent >= 0 &&
+             data.usagePercent <= 1000 &&
+             data.message is string &&
+             data.message.size() >= 1 &&
+             data.message.size() <= 240 &&
+             data.acknowledged is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'email', 'currency', 'thbRate',
+                         'globalAlertsEnabled', 'defaultAlertThreshold',
+                         'selectedWidgetAccountId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'currency', 'thbRate',
+                         'globalAlertsEnabled', 'defaultAlertThreshold',
+                         'selectedWidgetAccountId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'currency', 'thbRate',
+                         'globalAlertsEnabled', 'defaultAlertThreshold',
+                         'selectedWidgetAccountId', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /accounts/{accountId} {
+        allow get: if isOwner(userId) && isValidId(accountId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(accountId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'label', 'accountEmail', 'providerType', 'planTier',
+                           'dailyTokenLimit', 'dailyRequestLimit', 'monthlyBudgetUsd',
+                           'alertThresholdPercent', 'alertsEnabled', 'accentColor',
+                           'active', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'label', 'accountEmail', 'providerType', 'planTier',
+                           'dailyTokenLimit', 'dailyRequestLimit', 'monthlyBudgetUsd',
+                           'alertThresholdPercent', 'alertsEnabled', 'accentColor',
+                           'active', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidGeminiAccount(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(accountId) &&
+                         isValidGeminiAccount(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'label', 'accountEmail', 'providerType', 'planTier',
+                           'dailyTokenLimit', 'dailyRequestLimit', 'monthlyBudgetUsd',
+                           'alertThresholdPercent', 'alertsEnabled', 'accentColor',
+                           'active', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(accountId);
+      }
+
+      match /usage_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'accountId', 'accountLabel', 'modelName', 'sourceType',
+                           'inputTokens', 'outputTokens', 'totalTokens', 'costUsd',
+                           'latencyMs', 'dayKey', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'accountId', 'accountLabel', 'modelName', 'sourceType',
+                           'inputTokens', 'outputTokens', 'totalTokens', 'costUsd',
+                           'latencyMs', 'dayKey', 'note', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidUsageLog(incoming(), userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/accounts/$(incoming().accountId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         isValidUsageLog(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().accountId == existing().accountId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'note', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /alert_events/{alertId} {
+        allow get: if isOwner(userId) && isValidId(alertId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(alertId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'accountId', 'accountLabel', 'severity',
+                           'usagePercent', 'message', 'acknowledged',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'accountId', 'accountLabel', 'severity',
+                           'usagePercent', 'message', 'acknowledged',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAlertEvent(incoming(), userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/accounts/$(incoming().accountId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(alertId) &&
+                         isValidAlertEvent(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().accountId == existing().accountId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'acknowledged', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(alertId);
+      }
+    }
+  }
+}

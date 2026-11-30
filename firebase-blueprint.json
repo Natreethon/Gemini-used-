@@ -1,0 +1,308 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user settings, currency preference, global quota alert defaults, and selected Home Screen widget account scope.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the signed-in Google user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google account."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address from Google account."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["THB", "USD"],
+          "description": "Preferred display currency for cost summaries."
+        },
+        "thbRate": {
+          "type": "number",
+          "description": "Conversion rate from USD to THB."
+        },
+        "globalAlertsEnabled": {
+          "type": "boolean",
+          "description": "Whether Android quota alert notifications are enabled globally."
+        },
+        "defaultAlertThreshold": {
+          "type": "integer",
+          "description": "Default quota usage percentage threshold (10-100) for alerts."
+        },
+        "selectedWidgetAccountId": {
+          "type": "string",
+          "description": "Account ID displayed on the Android Home Screen Widget, or empty string for All Accounts."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "currency",
+        "thbRate",
+        "globalAlertsEnabled",
+        "defaultAlertThreshold",
+        "selectedWidgetAccountId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GeminiAccount": {
+      "title": "GeminiAccount",
+      "description": "A monitored Gemini or Gemini API account profile with daily token/request quotas, monthly budget, and alert rules.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "label": {
+          "type": "string",
+          "description": "Friendly display name for the account (e.g., Personal Gemini Pro, Work API)."
+        },
+        "accountEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Google account email or project billing contact."
+        },
+        "providerType": {
+          "type": "string",
+          "enum": ["GEMINI_APP", "GEMINI_API", "VERTEX_AI"],
+          "description": "Service type being tracked."
+        },
+        "planTier": {
+          "type": "string",
+          "enum": ["FREE", "PAY_AS_YOU_GO", "AI_PRO", "AI_ULTRA"],
+          "description": "Subscription or API billing tier."
+        },
+        "dailyTokenLimit": {
+          "type": "integer",
+          "description": "Daily token quota limit."
+        },
+        "dailyRequestLimit": {
+          "type": "integer",
+          "description": "Daily API request quota limit."
+        },
+        "monthlyBudgetUsd": {
+          "type": "number",
+          "description": "Monthly spend budget in USD."
+        },
+        "alertThresholdPercent": {
+          "type": "integer",
+          "description": "Alert trigger percentage (10-100)."
+        },
+        "alertsEnabled": {
+          "type": "boolean",
+          "description": "Whether quota alerts are active for this account."
+        },
+        "accentColor": {
+          "type": "string",
+          "enum": ["cyan", "indigo", "emerald", "amber", "rose"],
+          "description": "Color token identifying the account in charts and chips."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the account is included in active monitoring."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "label",
+        "accountEmail",
+        "providerType",
+        "planTier",
+        "dailyTokenLimit",
+        "dailyRequestLimit",
+        "monthlyBudgetUsd",
+        "alertThresholdPercent",
+        "alertsEnabled",
+        "accentColor",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UsageLog": {
+      "title": "UsageLog",
+      "description": "A real-time Gemini API or Gemini usage record capturing exact token counts, model, latency, cost, and date.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "accountId": {
+          "type": "string",
+          "description": "ID of the monitored GeminiAccount under /users/{userId}/accounts."
+        },
+        "accountLabel": {
+          "type": "string",
+          "description": "Denormalized label of the monitored account."
+        },
+        "modelName": {
+          "type": "string",
+          "description": "Gemini model identifier used for this call."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["LIVE_API", "CHAT_ADVISOR", "DEEP_THINKING", "MANUAL_LOG"],
+          "description": "Origin of the recorded usage event."
+        },
+        "inputTokens": {
+          "type": "integer",
+          "description": "Prompt/input token count."
+        },
+        "outputTokens": {
+          "type": "integer",
+          "description": "Candidate/output token count."
+        },
+        "totalTokens": {
+          "type": "integer",
+          "description": "Total tokens consumed."
+        },
+        "costUsd": {
+          "type": "number",
+          "description": "Computed API cost in USD."
+        },
+        "latencyMs": {
+          "type": "integer",
+          "description": "End-to-end inference latency in milliseconds."
+        },
+        "dayKey": {
+          "type": "string",
+          "description": "Local calendar date key in YYYY-MM-DD format for daily analytics."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional short description or prompt summary."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "accountId",
+        "accountLabel",
+        "modelName",
+        "sourceType",
+        "inputTokens",
+        "outputTokens",
+        "totalTokens",
+        "costUsd",
+        "latencyMs",
+        "dayKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuotaAlertEvent": {
+      "title": "QuotaAlertEvent",
+      "description": "Logged quota warning or budget alert triggered for a monitored account.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "accountId": {
+          "type": "string",
+          "description": "Monitored GeminiAccount ID that triggered the alert."
+        },
+        "accountLabel": {
+          "type": "string",
+          "description": "Denormalized label of the account."
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["WARNING", "CRITICAL", "BUDGET"],
+          "description": "Alert severity tier."
+        },
+        "usagePercent": {
+          "type": "integer",
+          "description": "Quota or budget usage percentage when triggered."
+        },
+        "message": {
+          "type": "string",
+          "description": "Human-readable alert message."
+        },
+        "acknowledged": {
+          "type": "boolean",
+          "description": "Whether the user has dismissed/acknowledged the alert."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "accountId",
+        "accountLabel",
+        "severity",
+        "usagePercent",
+        "message",
+        "acknowledged",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile and global app/widget preferences."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/GeminiAccount" },
+      "description": "Multiple monitored Gemini and Gemini API accounts belonging to the user."
+    },
+    "/users/{userId}/usage_logs/{logId}": {
+      "schema": { "$ref": "#/entities/UsageLog" },
+      "description": "Real-time Gemini usage and API call history logs scoped to the user."
+    },
+    "/users/{userId}/alert_events/{alertId}": {
+      "schema": { "$ref": "#/entities/QuotaAlertEvent" },
+      "description": "Triggered quota warning and budget alert history scoped to the user."
+    }
+  }
+}

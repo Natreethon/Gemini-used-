@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">Gemini Pulse</string>
+    <string name="widget_name">Gemini Usage &amp; API</string>
+    <string name="widget_description">แสดงโควตา Gemini ที่เหลือ ปริมาณการใช้งาน API วันนี้ และค่าใช้จ่ายแบบเรียลไทม์</string>
+    <string name="nav_dashboard">แดชบอร์ด</string>
+    <string name="nav_analytics">วิเคราะห์ &amp; ค่าใช้จ่าย</string>
+    <string name="nav_advisor">AI แชท</string>
+    <string name="nav_accounts">บัญชี &amp; แจ้งเตือน</string>
+    <string name="auth_title">Gemini Pulse</string>
+    <string name="auth_subtitle">ติดตามโควตา Gemini Usage และ Gemini API แบบเรียลไทม์ รองรับหลายบัญชีพร้อม Widget หน้าจอหลัก</string>
+    <string name="auth_sign_in_google">เข้าสู่ระบบด้วย Google</string>
+    <string name="auth_signing_in">กำลังเชื่อมต่อบัญชี Google…</string>
+    <string name="notification_channel_name">แจ้งเตือนโควตา Gemini</string>
+    <string name="notification_channel_desc">แจ้งเตือนอัตโนมัติเมื่อการใช้งาน Gemini หรือ Gemini API ใกล้ถึงขีดจำกัดที่ตั้งไว้</string>
+    <string name="widget_all_accounts">ทุกบัญชีรวมกัน</string>
+    <string name="widget_remaining_label">โควตาคงเหลือวันนี้</string>
+    <string name="widget_api_used_label">API ใช้ไปวันนี้</string>
+    <string name="widget_cost_label">ค่าใช้จ่ายเดือนนี้</string>
+    <string name="widget_requests_label">คำขอวันนี้</string>
+    <string name="widget_tap_to_open">แตะเพื่อเปิดแดชบอร์ด</string>
+    <string name="widget_refresh_desc">รีเฟรชข้อมูลวิดเจ็ต</string>
+</resources>

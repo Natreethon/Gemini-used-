@@ -1,0 +1,6 @@
+{
+  "name": "Gemini Pulse",
+  "description": "แอปและ Widget สำหรับติดตามโควตา Gemini Usage และ Gemini API แบบเรียลไทม์ รองรับหลายบัญชีผ่าน Google Sign-In พร้อมกราฟวิเคราะห์รายวัน สรุปค่าใช้จ่าย ระบบแจ้งเตือนโควตา และแชทผู้ช่วย Gemini AI",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
